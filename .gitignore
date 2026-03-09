@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+.env
+*.log
+llama.cpp/
+llama.cpp_src/
+qwen_env/
+build/
