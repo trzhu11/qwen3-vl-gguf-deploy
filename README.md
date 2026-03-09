@@ -18,6 +18,7 @@
 - `run_mtmd_cli.sh`：单图命令行推理
 - `test_qwen3_vl.py`：CLI 烟测
 - `test_server_api.py`：HTTP API 烟测
+- `benchmark/roamii/`：冻结自 `roamii` 的部署侧 benchmark
 - `Makefile`：常用命令入口
 
 仓库不会包含这些大文件：
@@ -279,7 +280,47 @@ CUDA_VISIBLE_DEVICES=0 python test_server_api.py
 - 用一张蓝色测试图做多模态请求
 - 验证返回里是否包含 `blue`
 
-## 第 7 部分：正式启动服务
+## 第 7 部分：跑 Roamii benchmark
+
+如果你要在另一台机器上验证当前 `GGUF + llama.cpp` 部署的图像对判断能力，直接使用 `benchmark/roamii`。
+
+默认 benchmark 数据目录：
+
+```bash
+/share/shared_datasets/roamii-benchmark-frozen/merged_all
+```
+
+建议顺序：
+
+```bash
+# 1) 准备共享 benchmark 数据（当前开发机执行一次即可）
+python benchmark/roamii/prepare_shared_dataset.py \
+  --roamii-root /data1/student/ztr/museum2/roamii \
+  --output-dir /share/shared_datasets/roamii-benchmark-frozen/merged_all
+
+# 2) 另一台机器同步数据
+rsync -avP <source-host>:/share/shared_datasets/roamii-benchmark-frozen/merged_all/ \
+  /share/shared_datasets/roamii-benchmark-frozen/merged_all/
+
+# 3) 先跑 16 对烟测
+CUDA_VISIBLE_DEVICES=0 python benchmark/roamii/run_server_benchmark.py \
+  --launch-server \
+  --manifest benchmark/roamii/manifests/merged_all_dinov3_top1_v4_smoke16.json
+
+# 4) 再跑完整 merged_all
+CUDA_VISIBLE_DEVICES=0 python benchmark/roamii/run_server_benchmark.py \
+  --launch-server \
+  --manifest benchmark/roamii/manifests/merged_all_dinov3_top1_v4.json
+```
+
+这个 benchmark 的指标口径与 `roamii/docs/benchmark_experiments.md` 保持一致：
+
+- 漏判率 = `1 - TP/N`
+- 误判率 = `FP/N`
+
+更多说明见：`benchmark/roamii/README.md`
+
+## 第 8 部分：正式启动服务
 
 先用这组参数起步，这组是当前已经验证过的：
 
