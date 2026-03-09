@@ -142,7 +142,7 @@ def main() -> int:
     args = parse_args()
     server_binary = resolve_server_binary(args.binary)
     if not server_binary:
-        print("Could not find llama-server. Build qwen3_vl_deploy/llama.cpp or set --binary / LLAMA_CPP_BIN_DIR.", file=sys.stderr)
+        print("Could not find llama-server. Build the local llama.cpp checkout or set --binary / LLAMA_CPP_BIN_DIR.", file=sys.stderr)
         return 1
 
     model_path = args.model_dir / args.model_file

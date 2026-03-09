@@ -35,7 +35,7 @@ resolve_server_bin() {
 
 SERVER_BIN="$(resolve_server_bin || true)"
 if [[ -z "${SERVER_BIN}" ]]; then
-  echo "Could not find llama-server. Set LLAMA_SERVER_BIN or LLAMA_CPP_BIN_DIR, or build qwen3_vl_deploy/llama.cpp first." >&2
+  echo "Could not find llama-server. Set LLAMA_SERVER_BIN or LLAMA_CPP_BIN_DIR, or build the local llama.cpp checkout first." >&2
   exit 1
 fi
 

@@ -1,11 +1,54 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SOURCE_DIR="${1:-${LLAMA_CPP_SOURCE_DIR:-$PWD/llama.cpp}}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SOURCE_DIR="${1:-${LLAMA_CPP_SOURCE_DIR:-${SCRIPT_DIR}/llama.cpp}}"
 BUILD_DIR="${BUILD_DIR:-${SOURCE_DIR}/build}"
-CMAKE_BIN="${CMAKE_BIN:-/data1/student/ztr/miniconda3/envs/fvdb/bin/cmake}"
-CUDA_BIN_DIR="${CUDA_BIN_DIR:-/usr/local/cuda-12.1/bin}"
-CUDA_TOOLKIT_ROOT_DIR="${CUDA_TOOLKIT_ROOT_DIR:-/usr/local/cuda-12.1}"
+
+resolve_cmake() {
+  if [[ -n "${CMAKE_BIN:-}" ]]; then
+    printf '%s\n' "${CMAKE_BIN}"
+    return 0
+  fi
+
+  command -v cmake
+}
+
+resolve_nvcc() {
+  if [[ -n "${CUDA_BIN_DIR:-}" && -x "${CUDA_BIN_DIR}/nvcc" ]]; then
+    printf '%s\n' "${CUDA_BIN_DIR}/nvcc"
+    return 0
+  fi
+
+  if [[ -n "${CUDA_TOOLKIT_ROOT_DIR:-}" && -x "${CUDA_TOOLKIT_ROOT_DIR}/bin/nvcc" ]]; then
+    printf '%s\n' "${CUDA_TOOLKIT_ROOT_DIR}/bin/nvcc"
+    return 0
+  fi
+
+  if [[ -n "${CUDA_HOME:-}" && -x "${CUDA_HOME}/bin/nvcc" ]]; then
+    printf '%s\n' "${CUDA_HOME}/bin/nvcc"
+    return 0
+  fi
+
+  if [[ -n "${CUDA_PATH:-}" && -x "${CUDA_PATH}/bin/nvcc" ]]; then
+    printf '%s\n' "${CUDA_PATH}/bin/nvcc"
+    return 0
+  fi
+
+  if command -v nvcc >/dev/null 2>&1; then
+    command -v nvcc
+    return 0
+  fi
+
+  for candidate in /usr/local/cuda/bin/nvcc /usr/local/cuda-*/bin/nvcc; do
+    if [[ -x "${candidate}" ]]; then
+      printf '%s\n' "${candidate}"
+      return 0
+    fi
+  done
+
+  return 1
+}
 
 if [[ ! -d "${SOURCE_DIR}" ]]; then
   echo "llama.cpp source dir not found: ${SOURCE_DIR}" >&2
@@ -13,28 +56,32 @@ if [[ ! -d "${SOURCE_DIR}" ]]; then
   exit 1
 fi
 
-if [[ ! -x "${CMAKE_BIN}" ]]; then
-  echo "cmake not found: ${CMAKE_BIN}" >&2
+CMAKE_BIN="$(resolve_cmake || true)"
+if [[ -z "${CMAKE_BIN}" || ! -x "${CMAKE_BIN}" ]]; then
+  echo "cmake not found. Install cmake or set CMAKE_BIN=/path/to/cmake." >&2
   exit 1
 fi
 
-if [[ ! -x "${CUDA_BIN_DIR}/nvcc" ]]; then
-  echo "nvcc not found under: ${CUDA_BIN_DIR}" >&2
+NVCC_BIN="$(resolve_nvcc || true)"
+if [[ -z "${NVCC_BIN}" || ! -x "${NVCC_BIN}" ]]; then
+  echo "nvcc not found. Install CUDA toolkit or set CUDA_BIN_DIR=/path/to/cuda/bin or CUDA_TOOLKIT_ROOT_DIR=/path/to/cuda." >&2
   exit 1
 fi
 
-export PATH="${CUDA_BIN_DIR}:${PATH}"
+CUDA_TOOLKIT_ROOT_DIR="${CUDA_TOOLKIT_ROOT_DIR:-$(cd "$(dirname "${NVCC_BIN}")/.." && pwd)}"
+export PATH="$(dirname "${NVCC_BIN}"):${PATH}"
 
 echo "Building llama.cpp with:"
 echo "- source: ${SOURCE_DIR}"
 echo "- build: ${BUILD_DIR}"
 echo "- cmake: ${CMAKE_BIN}"
-echo "- cuda: ${CUDA_TOOLKIT_ROOT_DIR}"
+echo "- nvcc: ${NVCC_BIN}"
+echo "- cuda root: ${CUDA_TOOLKIT_ROOT_DIR}"
 
 "${CMAKE_BIN}" -S "${SOURCE_DIR}" -B "${BUILD_DIR}" \
   -DGGML_CUDA=ON \
   -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_CUDA_COMPILER="${CUDA_BIN_DIR}/nvcc" \
+  -DCMAKE_CUDA_COMPILER="${NVCC_BIN}" \
   -DCUDAToolkit_ROOT="${CUDA_TOOLKIT_ROOT_DIR}"
 
 "${CMAKE_BIN}" --build "${BUILD_DIR}" -j --target llama-server llama-mtmd-cli

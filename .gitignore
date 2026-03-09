@@ -6,6 +6,7 @@ __pycache__/
 venv/
 .env
 *.log
+*.gguf
 llama.cpp/
 llama.cpp_src/
 qwen_env/
